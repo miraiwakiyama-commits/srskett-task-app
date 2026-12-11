@@ -2,24 +2,44 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import ClientCsvImportForm from "@/components/ClientCsvImportForm";
 
-export default async function ClientsPage() {
-  const clients = await prisma.client.findMany({
-    orderBy: [{ clientNumber: "asc" }, { name: "asc" }],
-    include: {
-      tasks: { where: { status: { not: "DONE" } }, select: { id: true } },
-    },
-  });
+export default async function ClientsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string }>;
+}) {
+  const showArchived = (await searchParams).view === "archived";
+
+  const [clients, archivedCount] = await Promise.all([
+    prisma.client.findMany({
+      where: { archived: showArchived },
+      orderBy: [{ clientNumber: "asc" }, { name: "asc" }],
+      include: {
+        tasks: { where: { status: { not: "DONE" } }, select: { id: true } },
+      },
+    }),
+    prisma.client.count({ where: { archived: true } }),
+  ]);
 
   return (
     <div>
-      <div className="flex items-center justify-between">
-        <h1 className="text-lg font-bold text-slate-900">クライアント</h1>
-        <Link
-          href="/clients/new"
-          className="rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500"
-        >
-          + 新規クライアント
-        </Link>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-lg font-bold text-slate-900">
+          {showArchived ? "アーカイブ済みクライアント" : "クライアント"}
+        </h1>
+        <div className="flex items-center gap-2">
+          <Link
+            href={showArchived ? "/clients" : "/clients?view=archived"}
+            className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            {showArchived ? "← 通常の一覧に戻る" : `アーカイブ済みを表示(${archivedCount}件)`}
+          </Link>
+          <Link
+            href="/clients/new"
+            className="rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500"
+          >
+            + 新規クライアント
+          </Link>
+        </div>
       </div>
 
       <div className="mt-6">
@@ -46,11 +66,6 @@ export default async function ClientsPage() {
                   <Link href={`/clients/${c.id}`} className="font-medium text-indigo-700 hover:underline">
                     {c.name}
                   </Link>
-                  {c.archived && (
-                    <span className="ml-2 inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500 ring-1 ring-inset ring-slate-300">
-                      アーカイブ済み
-                    </span>
-                  )}
                 </td>
                 <td className="hidden px-4 py-3 text-slate-600 sm:table-cell">{c.contactName ?? "-"}</td>
                 <td className="hidden px-4 py-3 text-slate-600 md:table-cell">{c.plan ?? "-"}</td>
@@ -79,7 +94,7 @@ export default async function ClientsPage() {
             {clients.length === 0 && (
               <tr>
                 <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
-                  クライアントが登録されていません
+                  {showArchived ? "アーカイブ済みのクライアントはありません" : "クライアントが登録されていません"}
                 </td>
               </tr>
             )}

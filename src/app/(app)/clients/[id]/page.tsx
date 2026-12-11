@@ -8,8 +8,15 @@ import ChecklistProgress from "@/components/ChecklistProgress";
 import DeleteButton from "@/components/DeleteButton";
 import { deleteClient, toggleClientArchived } from "@/lib/actions/clients";
 
-export default async function ClientDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ClientDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ tasks?: string }>;
+}) {
   const { id } = await params;
+  const showDone = (await searchParams).tasks === "done";
   const client = await prisma.client.findUnique({
     where: { id },
     include: {
@@ -20,6 +27,13 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
     },
   });
   if (!client) notFound();
+
+  const openTasks = client.tasks.filter((t) => t.status !== "DONE");
+  // 完了タスクは、完了した日時が新しい順に表示する
+  const doneTasks = client.tasks
+    .filter((t) => t.status === "DONE")
+    .sort((a, b) => (b.completedAt?.getTime() ?? 0) - (a.completedAt?.getTime() ?? 0));
+  const visibleTasks = showDone ? doneTasks : openTasks;
 
   const toggleArchivedAction = toggleClientArchived.bind(null, client.id, !client.archived);
   const deleteClientAction = deleteClient.bind(null, client.id);
@@ -101,7 +115,29 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
 
       <section className="mt-8">
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold text-slate-900">タスク ({client.tasks.length}件)</h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="text-base font-bold text-slate-900">タスク</h2>
+            <div className="flex overflow-hidden rounded-md border border-slate-300 text-sm">
+              <Link
+                href={`/clients/${client.id}`}
+                scroll={false}
+                className={`px-3 py-1.5 ${
+                  !showDone ? "bg-indigo-600 text-white" : "bg-white text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                未完了({openTasks.length})
+              </Link>
+              <Link
+                href={`/clients/${client.id}?tasks=done`}
+                scroll={false}
+                className={`px-3 py-1.5 ${
+                  showDone ? "bg-indigo-600 text-white" : "bg-white text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                完了({doneTasks.length})
+              </Link>
+            </div>
+          </div>
           {!client.archived && (
             <Link
               href={`/tasks/new?clientId=${client.id}`}
@@ -112,7 +148,7 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
           )}
         </div>
         <div className="mt-3 space-y-2">
-          {client.tasks.map((t) => (
+          {visibleTasks.map((t) => (
             <Link
               key={t.id}
               href={`/tasks/${t.id}`}
@@ -135,9 +171,9 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
               </div>
             </Link>
           ))}
-          {client.tasks.length === 0 && (
+          {visibleTasks.length === 0 && (
             <p className="rounded-lg border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-400">
-              タスクがありません
+              {showDone ? "完了したタスクはありません" : "未完了のタスクはありません"}
             </p>
           )}
         </div>
