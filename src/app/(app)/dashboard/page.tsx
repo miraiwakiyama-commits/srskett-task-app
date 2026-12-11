@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import DashboardItemRow, { type DashboardRow } from "@/components/DashboardItemRow";
+import { addDaysToDate, todayInJapan } from "@/lib/dates";
 import type { Prisma } from "@/generated/prisma/client";
 import { TASK_STATUS_LABELS, TASK_STATUS_ORDER, type TaskStatus } from "@/lib/constants";
 import { MascotBubble, EmptyStateMascot, randomCheerMessage } from "@/components/Mascot";
@@ -23,13 +24,10 @@ export default async function DashboardPage({
   const scope = sp.scope === "mine" ? "mine" : "all";
   const session = await getSession();
 
-  const now = new Date();
-  const in7days = new Date(now);
-  in7days.setDate(now.getDate() + 7);
-  in7days.setHours(23, 59, 59, 999);
-  const in14days = new Date(now);
-  in14days.setDate(now.getDate() + 14);
-  in14days.setHours(23, 59, 59, 999);
+  // 期限は日付単位で判定する(当日の項目は、その日のうちは遅延にしない)
+  const today = todayInJapan();
+  const day8 = addDaysToDate(today, 8); // この日より前までが「7日以内」
+  const day15 = addDaysToDate(today, 15); // この日より前までが「14日以内」
 
   const scopeFilter: Prisma.TaskWhereInput = scope === "mine" && session ? { assigneeId: session.userId } : {};
 
@@ -47,20 +45,20 @@ export default async function DashboardPage({
   ] = await Promise.all([
     // 期限が過ぎている未チェックのチェックリスト項目
     prisma.checklistItem.findMany({
-      where: { done: false, dueDate: { lt: now }, task: { ...scopeFilter, status: { not: "DONE" } } },
+      where: { done: false, dueDate: { lt: today }, task: { ...scopeFilter, status: { not: "DONE" } } },
       orderBy: { dueDate: "asc" },
       include: { task: { include: { client: true, assignee: true } } },
     }),
     // チェックリストが無いタスク自体の期限切れ(チェックリストがなければ項目として出しようがないため、タスク単位で表示)
     prisma.task.findMany({
-      where: { ...scopeFilter, status: { not: "DONE" }, dueDate: { lt: now }, checklist: { none: {} } },
+      where: { ...scopeFilter, status: { not: "DONE" }, dueDate: { lt: today }, checklist: { none: {} } },
       orderBy: { dueDate: "asc" },
       include: { client: true, assignee: true },
     }),
     prisma.checklistItem.findMany({
       where: {
         done: false,
-        dueDate: { gte: now, lte: in7days },
+        dueDate: { gte: today, lt: day8 },
         task: { ...scopeFilter, status: { not: "DONE" } },
       },
       orderBy: { dueDate: "asc" },
@@ -70,7 +68,7 @@ export default async function DashboardPage({
       where: {
         ...scopeFilter,
         status: { not: "DONE" },
-        dueDate: { gte: now, lte: in7days },
+        dueDate: { gte: today, lt: day8 },
         checklist: { none: {} },
       },
       orderBy: { dueDate: "asc" },
@@ -80,7 +78,7 @@ export default async function DashboardPage({
     prisma.checklistItem.findMany({
       where: {
         done: false,
-        dueDate: { gt: in7days },
+        dueDate: { gte: day8 },
         task: { ...scopeFilter, status: { not: "DONE" } },
       },
       orderBy: { dueDate: "asc" },
@@ -90,7 +88,7 @@ export default async function DashboardPage({
       where: {
         ...scopeFilter,
         status: { not: "DONE" },
-        dueDate: { gt: in7days },
+        dueDate: { gte: day8 },
         checklist: { none: {} },
       },
       orderBy: { dueDate: "asc" },
@@ -100,7 +98,7 @@ export default async function DashboardPage({
     prisma.task.groupBy({ by: ["status"], where: scopeFilter, _count: { _all: true } }),
     // 今後14日間に締切のあるチェックリスト項目(完了数の算出・内訳バーの両方に使う)
     prisma.checklistItem.findMany({
-      where: { dueDate: { gte: now, lte: in14days }, task: scopeFilter },
+      where: { dueDate: { gte: today, lt: day15 }, task: scopeFilter },
       select: { done: true, task: { select: { status: true } } },
     }),
     prisma.client.count(),
@@ -353,7 +351,7 @@ function StatusProgressBar({
 }) {
   return (
     <div className="mt-6 rounded-lg border border-slate-200 bg-white p-4">
-      <p className="text-xs text-slate-500">タスクの内訳</p>
+      <p className="text-xs text-slate-500">今後14日間の項目の内訳(タスクのステータス別)</p>
       {totalTaskCount === 0 ? (
         <p className="mt-2 text-sm text-slate-400">今後14日以内に締切のあるチェックリストはありません</p>
       ) : (

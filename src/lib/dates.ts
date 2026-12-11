@@ -29,11 +29,22 @@ export function fmt(date: Date | string | null | undefined, pattern = "yyyy/MM/d
   return format(d, pattern);
 }
 
+/**
+ * 日本時間の「今日」を、期限の保存形式(日付のUTC 0時)に合わせて返す。
+ * サーバーがUTCで動いていても、日本の日付で期限を判定できるようにするためのもの。
+ */
+export function todayInJapan(now = new Date()) {
+  const jst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
+  return new Date(Date.UTC(jst.getUTCFullYear(), jst.getUTCMonth(), jst.getUTCDate()));
+}
+
 export function daysUntil(date: Date | string | null | undefined) {
   if (!date) return null;
   const d = typeof date === "string" ? new Date(date) : date;
   if (Number.isNaN(d.getTime())) return null;
-  return differenceInCalendarDays(startOfDay(d), startOfDay(new Date()));
+  const today = todayInJapan();
+  const localToday = new Date(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
+  return differenceInCalendarDays(startOfDay(d), localToday);
 }
 
 export function isOverdue(date: Date | string | null | undefined, doneStatus?: string) {
