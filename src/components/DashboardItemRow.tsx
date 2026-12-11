@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useTransition } from "react";
-import { toggleChecklistItem } from "@/lib/actions/tasks";
+import { toggleChecklistItem, updateChecklistItemDueDate } from "@/lib/actions/tasks";
 import { categorySubtitle } from "@/lib/constants";
 import StatusBadge from "@/components/StatusBadge";
 import DueBadge from "@/components/DueBadge";
+import DueDateEditor from "@/components/DueDateEditor";
 
 export type DashboardRow =
   | {
@@ -87,9 +88,17 @@ export default function DashboardItemRow({ row }: { row: DashboardRow }) {
           <p className="text-xs text-slate-400">担当: {row.assigneeName ?? "未割当"}</p>
         </Link>
       </div>
-      <Link href={`/tasks/${row.taskId}`}>
-        <DueBadge dueDate={row.dueDate} />
-      </Link>
+      <div className="flex flex-col items-end gap-1">
+        <Link href={`/tasks/${row.taskId}`}>
+          <DueBadge dueDate={row.dueDate} />
+        </Link>
+        <DueDateEditor
+          dueDate={row.dueDate}
+          label={`${row.itemTitle}の期限`}
+          disabled={isPending}
+          onSave={(value) => startTransition(() => updateChecklistItemDueDate(row.taskId, row.itemId, value))}
+        />
+      </div>
     </div>
   );
 }
