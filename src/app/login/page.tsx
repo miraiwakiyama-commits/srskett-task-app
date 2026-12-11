@@ -16,9 +16,6 @@ export default async function LoginPage({
         <div className="mt-6">
           <LoginForm nextPath={nextPath} />
         </div>
-        <p className="mt-6 text-center text-xs text-slate-400">
-          デモ: tanaka@example-sr.jp / password123
-        </p>
       </div>
     </div>
   );
