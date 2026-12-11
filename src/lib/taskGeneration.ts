@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { addDaysToDate, computePayrollDates, fmt, periodKeyOf } from "@/lib/dates";
-import { renderTitleTemplate } from "@/lib/titleTemplate";
+import { renderTitleTemplate, replaceLeadingDate } from "@/lib/titleTemplate";
 
 type TemplateItemLike = { title: string; order: number; dueOffsetDays: number };
 
@@ -317,6 +317,7 @@ export async function recomputeTaskFromBaseDate(taskId: string, baseDate: Date) 
       where: { id: taskId },
       data: {
         baseDate,
+        title: replaceLeadingDate(task.title, fmt(baseDate)),
         dueDate: offsetItems.length > 0 ? computeDueDateFromItems(baseDate, offsetItems) : task.dueDate,
       },
     }),

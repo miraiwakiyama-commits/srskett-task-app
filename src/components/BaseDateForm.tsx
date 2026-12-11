@@ -12,7 +12,7 @@ export default function BaseDateForm({
       action={action}
       onSubmit={(e) => {
         const confirmed = window.confirm(
-          "起算日を変更すると、チェックリストとタスクの期限が再計算されます。本当に変更してもよろしいですか？"
+          "起算日を変更すると、チェックリストとタスクの期限が再計算されます(タスク名が日付で始まる場合は、その日付も変わります)。本当に変更してもよろしいですか？"
         );
         if (!confirmed) {
           e.preventDefault();

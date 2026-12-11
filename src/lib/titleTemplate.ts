@@ -20,6 +20,14 @@ export function renderTitleTemplate(pattern: string, vars: TitleTemplateVars): s
   return rendered.replace(/\s+/g, " ").trim();
 }
 
+/**
+ * タスク名が日付(例: 2026/12/01_...)で始まる場合、その日付を新しい日付に置き換える。
+ * 日付で始まらないタスク名はそのまま返す。
+ */
+export function replaceLeadingDate(title: string, date: string): string {
+  return title.replace(/^\d{4}([/-])\d{1,2}\1\d{1,2}(?!\d)/, date);
+}
+
 export const TITLE_TEMPLATE_PLACEHOLDERS: Record<string, string> = {
   HR: "{client}=クライアント名 / {target}=対象者名 / {date}=入社日・退社日 / {subType}=入社・退社",
   PAYROLL:
