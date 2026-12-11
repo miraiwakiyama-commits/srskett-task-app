@@ -157,7 +157,12 @@ export async function addChecklistItem(taskId: string, formData: FormData) {
     },
   });
 
-  // 追加後、締切日が近い順に並び直す(締切日未設定の項目は末尾へ、既存の並びを維持)
+  await sortChecklistByDueDate(taskId);
+  revalidatePath(`/tasks/${taskId}`);
+}
+
+// 締切日が近い順に並び直す(締切日未設定の項目は末尾へ、同じ締切日は作成順)
+async function sortChecklistByDueDate(taskId: string) {
   const items = await prisma.checklistItem.findMany({
     where: { taskId },
     orderBy: { createdAt: "asc" },
@@ -170,8 +175,19 @@ export async function addChecklistItem(taskId: string, formData: FormData) {
   await prisma.$transaction(
     sorted.map((item, index) => prisma.checklistItem.update({ where: { id: item.id }, data: { order: index } }))
   );
+}
+
+export async function updateChecklistItemDueDate(taskId: string, itemId: string, value: string) {
+  const dueDate = value ? new Date(value) : null;
+  if (dueDate && Number.isNaN(dueDate.getTime())) throw new Error("期限の日付が正しくありません");
+
+  await prisma.checklistItem.update({ where: { id: itemId, taskId }, data: { dueDate } });
+  await sortChecklistByDueDate(taskId);
 
   revalidatePath(`/tasks/${taskId}`);
+  revalidatePath("/tasks");
+  revalidatePath("/dashboard");
+  revalidatePath("/calendar");
 }
 
 export async function toggleChecklistItem(taskId: string, itemId: string, done: boolean) {
